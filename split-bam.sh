@@ -113,9 +113,11 @@ sample=$(awk -F ',' -v sample_index="$index" \
 sample="${sample%%[[:cntrl:]]}"
 
 bam="${output}/${sample}.umi_dedup.sorted.bam"
+additional_suffix=".umi_dedup.sorted"
 if [[ ! -f "$bam" ]]
 then
   bam="${output}/${sample}.markdup.sorted.bam"
+  additional_suffix=".markdup.sorted"
 fi
 if [[ ! -f "$bam" ]]
 then
@@ -135,14 +137,14 @@ samtools view "$bam" \
     > "$spike_reads"
 rm "$spike_chromosomes"
 
-output_bam="${output}/${sample}${suffix}.markdup.sorted.bam"
+output_bam="${output}/${sample}${additional_suffix}${suffix}.bam"
 echo "Split reads from main genome to ${output_bam} from BAM ${bam}"
 samtools view -b -h "$bam" \
     --threads "$threads" \
     --qname-file "^${spike_reads}" \
     > "$output_bam"
 
-output_bam="${output}/${sample}${spike_suffix}.markdup.sorted.bam"
+output_bam="${output}/${sample}${additional_suffix}${spike_suffix}.bam"
 echo "Split reads from spike-in genome to ${output_bam} from BAM ${bam}"
 samtools view -b -h "$bam" \
     --threads "$threads" \
