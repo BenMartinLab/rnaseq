@@ -152,10 +152,24 @@ fi
 ```
 
 ```shell
+eval paired=$(awk -F ',' \
+    'NR == 1 {for (i = 1; i <= NF; i++) if ($i == "fastq_2") {fastq_2_column=i; break}}
+    {if (NR > 1 && $fastq_2_column != "") {paired++}}
+    END {if (paired > 0) {print "(-p)"} else {print "()"}}' \
+    "$samplesheet")
+```
+
+> [!NOTE]
+> When using sbatch, number of threads and temporary directory are automatically detected, so do use `-T` or `--tmpdir` parameters.
+
+> [!TIP]
+> Use `-s 1` for stranded reads only counts and `-s 2` for reversely stranded only counts.
+
+```shell
 sbatch featureCounts.sh \
+    -Q 10 -C -J "${paired[@]}" \
     -a $genome.gtf \
     -o output/star_salmon/featurecounts/samples.featureCounts.tsv \
-    -p -B -C \
     output/star_salmon/*.$fc_suffix.sorted.bam
 ```
 
