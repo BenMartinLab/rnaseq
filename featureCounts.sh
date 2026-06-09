@@ -17,7 +17,13 @@ then
   echo
 fi
 
-threads=${SLURM_CPUS_PER_TASK:-1}
-tmpdir=${SLURM_TMPDIR:-/tmp}
+if [[ -n "$SLURM_CPUS_PER_TASK" ]]
+then
+  threads=("-T" "$SLURM_CPUS_PER_TASK")
+fi
+if [[ -n "$SLURM_TMPDIR" ]]
+then
+  tmpdir=("--tmpDir" "$SLURM_TMPDIR")
+fi
 
-featureCounts -T "$threads" --tmpDir "$tmpdir" "$@"
+featureCounts "${threads[@]}" "${tmpdir[@]}" "$@"
