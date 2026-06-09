@@ -13,8 +13,9 @@ To install the scripts on Alliance Canada servers and download genomes, see [INS
 3. [Run the nf-core pipeline](#Run-the-nf-core-pipeline)
 4. [Computing scale factors](#Computing-scale-factors)
 5. [Genome coverage](#Genome-coverage)
-6. [Split BAM (Optional)](#Split-BAM-Optional)
-7. [DESeq2](#DESeq2)
+6. [Feature counts](#Feature-counts)
+7. [Split BAM (Optional)](#Split-BAM-Optional)
+8. [DESeq2](#DESeq2)
 
 ## Transfer data to scratch
 
@@ -137,6 +138,25 @@ sbatch --array=$samples_array genome-coverage.sh \
     -g $genome.chrom.sizes \
     -c 5 \
     -f .spike_scaled
+```
+
+## Feature counts
+
+```shell
+if [[ -n "$umi_deduplication" ]]
+then
+  fc_suffix=umi_dedup
+else
+  fc_suffix=markdup
+fi
+```
+
+```shell
+sbatch featureCounts.sh \
+    -a $genome.gtf \
+    -o output/star_salmon/featurecounts/samples.featureCounts.tsv \
+    -B -C \
+    output/star_salmon/*.$fc_suffix.sorted.bam
 ```
 
 ## Split BAM (Optional)
