@@ -2,7 +2,8 @@ library(GetoptLong)
 
 VERSION = "0.1.0"
 
-deseq <- "deseq2.dds.RData"
+counts <- "samples.featureCounts.tsv"
+samplesheet <- "samplesheet.csv"
 outdir <- '.'
 experiment <- NULL
 control <- NULL
@@ -13,7 +14,8 @@ group_size <- 3
 minimum_count <- 10
 
 GetoptLong(
-  "deseq=s", "File containing DESeq2 counts - output from RNA-seq nf-core pipeline",
+  "counts=s", "File containing counts from featureCounts or DESeq2 RData from RNA-seq nf-core pipeline",
+  "samplesheet=s", "Samplesheet file - ignored if loading DESeq2 RData",
   "outdir=s", "Output directory",
   "experiment=s", "Experimental condition or condition of interest",
   "control=s", "Control condition",
@@ -38,35 +40,52 @@ library(DESeq2)
 library(pheatmap)
 library(RColorBrewer)
 library(ggrepel)
+library(stringr)
 
 
-#### Load DESeq2 object from nf-core pipeline ####
-load(deseq)
-
-
-#### Creation of metadata starting from the dds colData ####
-condition_columns <- colnames(colData(dds))[-1]
-condition_columns <- head(condition_columns, length(condition_columns) - 2)
-replica_column <- colnames(colData(dds))[length(condition_columns) + 2]
-metadata <- as.data.frame(colData(dds))
-metadata <- metadata |>
-  unite(condition, all_of(condition_columns), sep = "_")
-colnames(metadata)[3] <- 'replica'
-metadata <- DataFrame(
-  sample = metadata$sample,
-  condition = metadata$condition,
-  replica = metadata$replica
-)
-rownames(metadata) <- colnames(counts(dds))
-colData(dds) <- metadata
-
-
-#### Check that sample names match in both files ####
-stopifnot(all(colnames(dds$counts) %in% rownames(metadata)), all(colnames(dds$counts) == rownames(metadata)))
-
-
-#### Creation of a new dds ####
-dds  <- DESeqDataSet(dds, design = ~ condition)
+if (endsWith(counts, ".RData")) {
+  #### Load DESeq2 object from nf-core pipeline ####
+  load(counts)
+  #### Creation of metadata starting from the dds colData ####
+  condition_columns <- colnames(colData(dds))[-1]
+  condition_columns <- head(condition_columns, length(condition_columns) - 2)
+  replica_column <- colnames(colData(dds))[length(condition_columns) + 2]
+  metadata <- as.data.frame(colData(dds))
+  metadata <- metadata |>
+    unite(condition, all_of(condition_columns), sep = "_")
+  colnames(metadata)[3] <- 'replica'
+  metadata <- DataFrame(
+    sample = metadata$sample,
+    condition = metadata$condition,
+    replica = metadata$replica
+  )
+  rownames(metadata) <- colnames(counts(dds))
+  colData(dds) <- metadata
+  #### Check that sample names match in both files ####
+  stopifnot(all(rownames(colData(dds)) %in% rownames(metadata)), all(rownames(colData(dds)) == rownames(metadata)))
+  #### Creation of a new dds ####
+  dds  <- DESeqDataSet(dds, design = ~ condition)
+} else {
+  #### Read counts ####
+  cts <- read.delim(counts, skip=1)
+  cts <- cts %>%
+    rename_with(~ str_extract(.x, "[^\\.]+(?=\\.\\w+\\.sorted\\.bam)"), ends_with(".sorted.bam"))
+  rownames(cts) <- cts[[1]]
+  #### Read metadata from samplesheet ####
+  samples <- read.csv(samplesheet)
+  samples <- samples %>% 
+    mutate(condition=as.factor(str_replace(sample, "_REP\\d+", ""))) %>%
+    mutate(replica=as.factor(str_extract(sample, "_(REP\\d+)", group=1))) %>%
+    select(c(sample, condition, replica))
+  rownames(samples) <- samples$sample
+  cts <- cts %>% select(rownames(samples))
+  #### Check that sample names match in both files ####
+  stopifnot(all(colnames(cts) %in% rownames(samples)), all(colnames(cts) == rownames(samples)))
+  #### Create DESeq2 object ####
+  dds <- DESeqDataSetFromMatrix(countData = cts,
+                                colData = samples,
+                                design = ~ condition)
+}
 
 
 #### Remove spike-in genes ####

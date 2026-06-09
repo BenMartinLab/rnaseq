@@ -186,14 +186,26 @@ mkdir output/star_salmon/deseq2
 To run DESeq2 analysis.
 
 > [!IMPORTANT]
-> Change the parameters to the ones you want to use. The example shows the must frequent parameters.
+> Change `PF9363` by your actual experimental group.
+
+```shell
+experiment=PF9363
+```
+
+> [!IMPORTANT]
+> Change `DMSO` by your actual control group.
+
+```shell
+control=DMSO
+```
 
 ```shell
 sbatch deseq2.sh \
-    --deseq output/star_salmon/deseq2_qc/deseq2.dds.RData \
+    --counts output/star_salmon/featurecounts/samples.featureCounts.tsv \
+    --samplesheet $samplesheet \
     --outdir output/star_salmon/deseq2 \
-    --experiment my_condition \
-    --control my_control \
+    --experiment $experiment \
+    --control $control \
     --spike_gtf $spike.gtf \
     --spike_size_factors \
     --pre_filtering
