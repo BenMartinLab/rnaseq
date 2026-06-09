@@ -155,7 +155,7 @@ fi
 sbatch featureCounts.sh \
     -a $genome.gtf \
     -o output/star_salmon/featurecounts/samples.featureCounts.tsv \
-    -B -C \
+    -p -B -C \
     output/star_salmon/*.$fc_suffix.sorted.bam
 ```
 
