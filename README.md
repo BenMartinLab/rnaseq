@@ -142,35 +142,21 @@ sbatch --array=$samples_array genome-coverage.sh \
 
 ## Feature counts
 
-```shell
-if [[ -n "$umi_deduplication" ]]
-then
-  fc_suffix=umi_dedup
-else
-  fc_suffix=markdup
-fi
-```
-
-```shell
-eval paired=$(awk -F ',' \
-    'NR == 1 {for (i = 1; i <= NF; i++) if ($i == "fastq_2") {fastq_2_column=i; break}}
-    {if (NR > 1 && $fastq_2_column != "") {paired++}}
-    END {if (paired > 0) {print "(-p)"} else {print "()"}}' \
-    "$samplesheet")
-```
+> [!NOTE]
+> BAM files are detected using the samplesheet. To use specific BAM files, add a 'genome_bam' column to your samplesheet.
 
 > [!NOTE]
-> When using sbatch, number of threads and temporary directory are automatically detected, so do use `-T` or `--tmpdir` parameters.
+> If all samples in samplesheet are in paired-end, '-p' parameter will be used with featureCounts.
 
 > [!TIP]
 > Use `-s 1` for stranded reads only counts and `-s 2` for reversely stranded only counts.
 
 ```shell
 sbatch featureCounts.sh \
-    -Q 10 -C -J "${paired[@]}" \
+    -S $samplesheet \
+    -Q 10 -C -J \
     -a $genome.gtf \
-    -o output/star_salmon/featurecounts/samples.featureCounts.tsv \
-    output/star_salmon/*.$fc_suffix.sorted.bam
+    -o output/star_salmon/featurecounts/samples.featureCounts.tsv
 ```
 
 ## Split BAM (Optional)
