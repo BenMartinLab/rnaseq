@@ -206,6 +206,7 @@ sbatch deseq2.sh \
     --outdir output/star_salmon/deseq2 \
     --experiment $experiment \
     --control $control \
+    --gtf $genome.gtf \
     --spike_gtf $spike.gtf \
     --spike_size_factors \
     --pre_filtering

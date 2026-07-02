@@ -7,6 +7,7 @@ samplesheet <- "samplesheet.csv"
 outdir <- '.'
 experiment <- NULL
 control <- NULL
+gtf <- NULL
 spike_gtf <- NULL
 spike_size_factors <- FALSE
 pre_filtering <- FALSE
@@ -19,6 +20,7 @@ GetoptLong(
   "outdir=s", "Output directory",
   "experiment=s", "Experimental condition or condition of interest",
   "control=s", "Control condition",
+  "gtf=s", "GTF of main genome or merged main genome and spike-in genome",
   "spike_gtf=s", "GTF of spike-in genome, if applicable - genes from spike-in will be removed from the analysis",
   "spike_size_factors!", "Use spike-in genes for size estimation - requires spike_gtf parameter",
   "pre_filtering!", "Pre-filter data by removing genes with low counts",
@@ -43,6 +45,8 @@ library(ggrepel)
 library(stringr)
 
 
+feature_counts <- data.frame(matrix(nrow = 0, ncol = 2))
+colnames(feature_counts) <- c("Geneid", "Length")
 if (endsWith(counts, ".RData")) {
   #### Load DESeq2 object from nf-core pipeline ####
   load(counts)
@@ -67,10 +71,11 @@ if (endsWith(counts, ".RData")) {
   dds  <- DESeqDataSet(dds, design = ~ condition)
 } else {
   #### Read counts ####
-  cts <- read.delim(counts, skip=1)
-  cts <- cts %>%
+  counts_matrix <- read.delim(counts, skip=1)
+  counts_matrix <- counts_matrix %>%
     rename_with(~ str_extract(.x, "[^\\.]+(?=\\.\\w+\\.sorted\\.bam)"), ends_with(".sorted.bam"))
-  rownames(cts) <- cts[[1]]
+  rownames(counts_matrix) <- counts_matrix[[1]]
+  feature_counts <- counts_matrix %>% select("Geneid", "Length")
   #### Read metadata from samplesheet ####
   samples <- read.csv(samplesheet)
   samples <- samples %>% 
@@ -78,14 +83,31 @@ if (endsWith(counts, ".RData")) {
     mutate(replica=as.factor(str_extract(sample, "_(REP\\d+)", group=1))) %>%
     select(c(sample, condition, replica))
   rownames(samples) <- samples$sample
-  cts <- cts %>% select(rownames(samples))
+  counts_matrix <- counts_matrix %>% select(rownames(samples))
   #### Check that sample names match in both files ####
-  stopifnot(all(colnames(cts) %in% rownames(samples)), all(colnames(cts) == rownames(samples)))
+  stopifnot(all(colnames(counts_matrix) %in% rownames(samples)), all(colnames(counts_matrix) == rownames(samples)))
   #### Create DESeq2 object ####
-  dds <- DESeqDataSetFromMatrix(countData = cts,
+  dds <- DESeqDataSetFromMatrix(countData = counts_matrix,
                                 colData = samples,
                                 design = ~ condition)
 }
+feature_counts <- feature_counts %>%
+      mutate(gene_id = Geneid, .keep = "unused") %>%
+      mutate(length = Length, .keep = "unused")
+
+
+#### Import GTF ####
+gtf_data <- data.frame(matrix(nrow = 0, ncol = 4))
+colnames(gtf_data) <- c("type", "gene_id", "gene_name", "gene_biotype")
+if (!is.null(gtf)) {
+  gtf_import <- import(gtf)
+  gtf_data <- as.data.frame(gtf_import)
+  gtf_data <- gtf_data %>% filter(type == "gene") %>%
+      select(c("type", "gene_id", "gene_name", "gene_biotype"))
+}
+gtf_data <- gtf_data %>%
+      merge(feature_counts, by = "gene_id", all.x = TRUE, all.y = TRUE) %>%
+      select(!c("type"))
 
 
 #### Remove spike-in genes ####
@@ -118,7 +140,7 @@ if (!spike_size_factors) {
 }
 dds <- estimateDispersions(dds)
 dds <- nbinomWaldTest(dds)
-write.csv(colData(dds), file = paste0(outdir, "/deseq_samples.csv"))
+write.csv(colData(dds), file = paste0(outdir, "/deseq_samples.csv"), row.names = FALSE)
 
 
 #### Transform normalised counts for data visualisation ####
@@ -161,8 +183,11 @@ normalised_counts$gene <- rownames(counts(dds))
 # Relocate the gene column to the first position
 normalised_counts <- normalised_counts %>%
   relocate(gene, .before = colnames(normalised_counts)[1])
+normalised_counts <- normalised_counts %>%
+      merge(gtf_data, by.x = "gene", by.y = "gene_id", all.x = TRUE) %>%
+      relocate(c("gene_name", "gene_biotype", "length"), .after = gene)
 # Save the normalised counts
-write.csv(normalised_counts, file = paste0(outdir, "/normalised_counts.csv"))
+write.csv(normalised_counts, file = paste0(outdir, "/", experiment, "_vs_", control, "_normalised_counts.csv"), row.names = FALSE)
 
 
 #### Extract results table from the dds object ####
@@ -180,20 +205,22 @@ res_viz$gene <- rownames(res)
 # Convert the results to a tibble for easier manipulation and relocate the gene column to the first position
 res_viz <- as_tibble(res_viz) %>%
   relocate(gene, .before = baseMean)
+res_viz <- res_viz %>%
+  merge(gtf_data, by.x = "gene", by.y = "gene_id", all.x = TRUE) %>%
+  relocate(c("gene_name", "gene_biotype", "length"), .after = gene)
 # Save the results table
-write.csv(res_viz, file = paste0(outdir, "/", experiment, "_vs_", control, "_de_result_table.csv"))
+write.csv(res_viz, file = paste0(outdir, "/", experiment, "_vs_", control, "_de_result_table.csv"), row.names = FALSE)
 
 
 #### Extract significant DE genes from the results ####
 # Filter the results to include only significantly DE genes with a padj less than 0.05 and a log2FoldChange of at least 1 or -1
 resSig <- subset(res_viz, padj < 0.05 & abs(log2FoldChange) > 1)
 # Convert the results to a tibble for easier manipulation and relocate the gene column to the first position
-resSig <- as_tibble(resSig) %>%
-  relocate(gene, .before = baseMean)
+resSig <- as_tibble(resSig)
 # Order the significant genes by their adjusted p-value (padj) in ascending order
 resSig <- resSig[order(resSig$padj),]
 # Save the significant DE genes
-write.csv(resSig, file = paste0(outdir, "/", experiment, "_vs_", control, "_sig_de_genes.csv"))
+write.csv(resSig, file = paste0(outdir, "/", experiment, "_vs_", control, "_sig_de_genes.csv"), row.names = FALSE)
 
 
 #### MA plot ####
@@ -211,7 +238,8 @@ dev.off()
 significant_genes <- resSig[, 1]
 # Extract normalised counts for significant genes from the normalised counts matrix and convert the gene column to row names
 significant_counts <- inner_join(normalised_counts, significant_genes, by = "gene") %>%
-  column_to_rownames("gene")
+  column_to_rownames("gene") %>%
+  select(!c("gene_name","gene_biotype","length"))
 # Create the heatmap using pheatmap
 heatmap <- pheatmap(significant_counts,
                     cluster_rows = TRUE,
