@@ -284,3 +284,14 @@ volcano_plot <- ggplot(data = res_tb, aes(x = log2FoldChange, y = -log10(padj), 
   xlim(-3,5)
 # Save the plot
 ggsave(paste0(outdir, "/", experiment, "_vs_", control, "_volcano_plot.png"), plot = volcano_plot, width = 6, height = 5, dpi = 300)
+
+
+# Save package versions
+tryCatch({
+  output_file <- paste0(outdir, "/", experiment, "_vs_", control, "_sessionInfo.log")
+  capture.output(sessionInfo(), file = output_file)
+  message("Session info saved to: ", normalizePath(output_file))
+}, error = function(e) {
+  sessionInfo()
+  message("Error saving session info: ", e$message)
+})
