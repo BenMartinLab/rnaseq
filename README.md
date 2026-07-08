@@ -6,26 +6,35 @@ To install the scripts on Alliance Canada servers and download genomes, see [INS
 
 ### Steps
 
-1. [Transfer data to scratch](#Transfer-data-to-scratch)
-2. [Prepare working environment](#Prepare-working-environment)
+1. [Samplesheet](#Samplesheet)
+2. [Transfer data to scratch](#Transfer-data-to-scratch)
+3. [Prepare working environment](#Prepare-working-environment)
    1. [Set additional variables](#Set-additional-variables)
    2. [UMI deduplication](#UMI-deduplication)
-3. [Run the nf-core pipeline](#Run-the-nf-core-pipeline)
-4. [Computing scale factors](#Computing-scale-factors)
-5. [Genome coverage](#Genome-coverage)
-6. [Feature counts](#Feature-counts)
-7. [Split BAM (Optional)](#Split-BAM-Optional)
-8. [DESeq2](#DESeq2)
+4. [Run the nf-core pipeline](#Run-the-nf-core-pipeline)
+5. [Computing scale factors](#Computing-scale-factors)
+6. [Genome coverage](#Genome-coverage)
+7. [Feature counts](#Feature-counts)
+8. [Split BAM (Optional)](#Split-BAM-Optional)
+9. [DESeq2](#DESeq2)
+
+## Samplesheet
+
+See [Samplesheet for RNA-seq pipeline](https://nf-co.re/rnaseq/3.22.2/docs/usage/#samplesheet-input) for details.
+
+> [!IMPORTANT]
+> Sample names should be "\$group_REP\$replicate" where "\$group" is usually the condition and "\$replicate" is a number (examples: DMSO_REP1, PF9363_REP2) [Read the 'NB' note in this link](https://nf-co.re/rnaseq/3.22.2/docs/usage/#full-samplesheet)
+
+[Here is an example of a samplesheet file](samplesheet.csv)
 
 ## Transfer data to scratch
 
 You will need to transfer the following files on the server in the `scratch` folder.
 
+* Samplesheet file.
 * FASTQ files.
 * Genome files (FASTA and GTF). See [Genomes](https://github.com/BenMartinLab/genomes).
   * Copy `star` folder for your genome.
-* Samplesheet file. See [Samplesheet for RNA-seq pipeline](https://nf-co.re/rnaseq/3.22.2/docs/usage/#samplesheet-input)
-  * [Here is an example of a samplesheet file](samplesheet.csv)
 * Any additional files that are needed for your analysis.
 
 There are many ways to transfer data to the server. Here are some suggestions.
@@ -170,6 +179,9 @@ sbatch --array=$samples_array split-bam.sh \
 ```
 
 ## DESeq2
+
+> [!IMPORTANT]
+> Samplesheet must contain proper "\$group_REP$replicate" format in the sample column. See [Samplesheet](#samplesheet)
 
 To see all available parameters.
 
